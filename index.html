@@ -109,7 +109,7 @@ td{border-bottom:2px dashed var(--line)}
 </section>
 <section id="riders" hidden>
 <div class="card"><h2>Add rider</h2><div class="add"><input id="name" placeholder="Rider name" aria-label="Rider name"><button class="btn" id="addr">Add rider</button></div></div>
-<div class="card scroll"><h2>Manage riders</h2><table><thead><tr><th>Name (edit to rename)</th><th>Not paid, all dates</th><th></th></tr></thead><tbody id="rlist"></tbody></table><p><button class="btn" id="saver">Save names</button></p><div id="rmsg" role="status"></div></div>
+<div class="card scroll"><h2>Manage riders</h2><label style="max-width:220px">COD date<input type="date" id="rdate"></label><table><thead><tr><th>Name (edit to rename)</th><th>Total COD on this date</th><th>Not paid, all dates</th><th></th></tr></thead><tbody id="rlist"></tbody></table><p><button class="btn" id="saver">Save names</button></p><div id="rmsg" role="status"></div></div>
 </section>
 <section id="hub" hidden>
 <div class="stats" id="hstats" style="grid-template-columns:repeat(3,1fr)"></div>
@@ -159,14 +159,14 @@ function tag(diff){return diff<0?`<span class="tag bad">${rs(diff)} short</span>
 const paid=(n,d)=>round(S.rows.filter(r=>r.rider==n&&r.date==d).reduce((s,r)=>s+r.amt,0));
 const everyone=()=>[...new Set([...S.riders,...S.rows.map(r=>r.rider),...Object.keys(S.cod).map(k=>k.slice(11))])];
 const balance=n=>round(S.rows.filter(r=>r.rider==n).reduce((s,r)=>s+r.amt,0)-Object.keys(S.cod).filter(k=>k.slice(11)==n).reduce((s,k)=>s+S.cod[k],0));
-function draw(){const rows=dayRows(),c=got(rows,'Cash'),o=got(rows,'Online'),date=$('date').value;
+function draw(){$('rdate').value=$('date').value;const rows=dayRows(),c=got(rows,'Cash'),o=got(rows,'Online'),date=$('date').value;
 const total=round(names().reduce((s,n)=>s+(S.cod[key(n)]||0),0)),diff=round(c+o-total);
 const unpaid=round(everyone().reduce((s,n)=>s+Math.max(0,-balance(n)),0));
 $('stats').innerHTML=[['Rider COD',rs(total)],['Cash',rs(c)],['Online',rs(o)],['Difference',(diff>0?'+':'')+rs(diff)],['Not paid, all dates',rs(unpaid)]].map(([a,b])=>`<div class="card">${a}<b>${b}</b></div>`).join('');
 $('sum').innerHTML=names().map(n=>{const mine=rows.filter(r=>r.rider==n),t=S.cod[key(n)];return `<tr><td><b>${esc(n)}</b></td><td><input type="number" min="0" data-r="${esc(n)}" value="${t??''}" aria-label="Total COD for ${esc(n)}"></td><td>${rs(got(mine,'Cash'))}</td><td>${rs(got(mine,'Online'))}</td><td>${t===undefined&&!mine.length?'<span class="tag">Not set</span>':tag(round(paid(n,date)-(t||0)))}</td></tr>`}).join('')||'<tr><td colspan="5">Add a rider to start.</td></tr>';
 $('list').innerHTML=rows.map(r=>`<tr><td><b>${esc(r.rider)}</b></td><td>${r.type}</td><td>${esc(r.detail)}</td><td>${rs(r.amt)}</td><td><button class="link" data-id="${r.id}">Delete</button></td></tr>`).join('')||'<tr><td>No entries for this date yet. Add cash or online payments from the menu.</td></tr>';
 $('rider').innerHTML=S.riders.map(n=>`<option>${esc(n)}</option>`).join('');
-$('rlist').innerHTML=everyone().map(n=>{const b=balance(n),on=S.riders.includes(n);return `<tr data-n="${esc(n)}"><td><input class="rn" value="${esc(n)}" aria-label="Name"></td><td>${tag(b)}</td><td>${on?`<button class="link" data-x="${esc(n)}">Remove</button>`:'Removed'}</td></tr>`}).join('');
+$('rlist').innerHTML=everyone().map(n=>{const b=balance(n),on=S.riders.includes(n);return `<tr data-n="${esc(n)}"><td><input class="rn" value="${esc(n)}" aria-label="Name"></td><td><input type="number" min="0" data-r="${esc(n)}" value="${S.cod[key(n)]??''}" aria-label="Total COD for ${esc(n)}"></td><td>${tag(b)}</td><td>${on?`<button class="link" data-x="${esc(n)}">Remove</button>`:'Removed'}</td></tr>`}).join('');
 const H=hubDay(),sum=hubTotal(),gap=round(c+o-sum);
 $('hstats').innerHTML=[['Hub calculation',rs(sum)],['Collected (cash + online)',rs(round(c+o))],['Difference',(gap>0?'+':'')+rs(gap)]].map(([a,b])=>`<div class="card">${a}<b>${b}</b></div>`).join('');
 $('hlines').innerHTML=H.lines.map((l,i)=>`<tr><td><b>${esc(l.t)}</b></td><td>${esc(l.r)}</td><td>${l.op=='-'?'−':'+'} ${rs(l.v)}</td><td><button class="link" data-h="${i}">Delete</button></td></tr>`).join('')||'<tr><td>No lines yet. Add your first amount above.</td></tr>';
@@ -205,7 +205,8 @@ if(!who||!a){$('msg').textContent=!who?'Add a rider first.':'Enter an amount fir
 const detail=view=='cash'?D.filter(qty).map(d=>d+'×'+qty(d)).join(', '):($('method').value+' '+$('txn').value).trim();
 S.rows.push({id:Date.now(),date:$('date').value,rider:who,type:view=='cash'?'Cash':'Online',amt:a,detail});store();
 ['amt','txn',...D.map(d=>'n'+d)].forEach(i=>$(i).value='');draw();$('rider').value=who;calc();$('msg').textContent='Saved '+rs(a)+' for '+who};
-$('sum').onchange=e=>{const n=e.target.dataset.r,d=$('date').value;if(!n||!d)return;
+$('rdate').onchange=e=>{$('date').value=e.target.value;draw();calc()};
+$('sum').onchange=$('rlist').onchange=e=>{const n=e.target.dataset.r,d=$('date').value;if(!n||!d)return;
 const H=S.hub[d]=S.hub[d]||{lines:[],note:''},own=l=>l.r===n&&l.t==='Rider COD';
 const other=H.lines.filter(l=>l.r===n&&!own(l)).reduce((s,l)=>s+(l.op=='-'?-l.v:l.v),0);
 H.lines=H.lines.filter(l=>!own(l));
