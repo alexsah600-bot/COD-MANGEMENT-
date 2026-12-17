@@ -96,7 +96,7 @@ td{border-bottom:2px dashed var(--line)}
 <header><h1 id="title">Day summary</h1><input type="date" id="date" aria-label="Date"></header>
 <section id="day">
 <div class="stats" id="stats"></div>
-<div class="card scroll"><h2>Riders</h2><table><thead><tr><th>Rider</th><th>Rider COD (from Hub)</th><th>Cash</th><th>Online</th><th>Difference</th></tr></thead><tbody id="sum"></tbody></table></div>
+<div class="card scroll"><h2>Riders</h2><table><thead><tr><th>Rider</th><th>Total COD (type here)</th><th>Cash</th><th>Online</th><th>Difference</th></tr></thead><tbody id="sum"></tbody></table></div>
 <div class="card scroll"><h2>Entries</h2><table><tbody id="list"></tbody></table></div>
 </section>
 <section id="entry" class="entry" hidden>
@@ -163,7 +163,7 @@ function draw(){const rows=dayRows(),c=got(rows,'Cash'),o=got(rows,'Online'),dat
 const total=round(names().reduce((s,n)=>s+(S.cod[key(n)]||0),0)),diff=round(c+o-total);
 const unpaid=round(everyone().reduce((s,n)=>s+Math.max(0,-balance(n)),0));
 $('stats').innerHTML=[['Rider COD',rs(total)],['Cash',rs(c)],['Online',rs(o)],['Difference',(diff>0?'+':'')+rs(diff)],['Not paid, all dates',rs(unpaid)]].map(([a,b])=>`<div class="card">${a}<b>${b}</b></div>`).join('');
-$('sum').innerHTML=names().map(n=>{const mine=rows.filter(r=>r.rider==n),t=S.cod[key(n)];return `<tr><td><b>${esc(n)}</b></td><td>${t===undefined?'-':rs(t)}</td><td>${rs(got(mine,'Cash'))}</td><td>${rs(got(mine,'Online'))}</td><td>${t===undefined&&!mine.length?'<span class="tag">Not set</span>':tag(round(paid(n,date)-(t||0)))}</td></tr>`}).join('')||'<tr><td colspan="5">Add a rider to start.</td></tr>';
+$('sum').innerHTML=names().map(n=>{const mine=rows.filter(r=>r.rider==n),t=S.cod[key(n)];return `<tr><td><b>${esc(n)}</b></td><td><input type="number" min="0" data-r="${esc(n)}" value="${t??''}" aria-label="Total COD for ${esc(n)}"></td><td>${rs(got(mine,'Cash'))}</td><td>${rs(got(mine,'Online'))}</td><td>${t===undefined&&!mine.length?'<span class="tag">Not set</span>':tag(round(paid(n,date)-(t||0)))}</td></tr>`}).join('')||'<tr><td colspan="5">Add a rider to start.</td></tr>';
 $('list').innerHTML=rows.map(r=>`<tr><td><b>${esc(r.rider)}</b></td><td>${r.type}</td><td>${esc(r.detail)}</td><td>${rs(r.amt)}</td><td><button class="link" data-id="${r.id}">Delete</button></td></tr>`).join('')||'<tr><td>No entries for this date yet. Add cash or online payments from the menu.</td></tr>';
 $('rider').innerHTML=S.riders.map(n=>`<option>${esc(n)}</option>`).join('');
 $('rlist').innerHTML=everyone().map(n=>{const b=balance(n),on=S.riders.includes(n);return `<tr data-n="${esc(n)}"><td><input class="rn" value="${esc(n)}" aria-label="Name"></td><td>${tag(b)}</td><td>${on?`<button class="link" data-x="${esc(n)}">Remove</button>`:'Removed'}</td></tr>`}).join('');
@@ -205,6 +205,12 @@ if(!who||!a){$('msg').textContent=!who?'Add a rider first.':'Enter an amount fir
 const detail=view=='cash'?D.filter(qty).map(d=>d+'×'+qty(d)).join(', '):($('method').value+' '+$('txn').value).trim();
 S.rows.push({id:Date.now(),date:$('date').value,rider:who,type:view=='cash'?'Cash':'Online',amt:a,detail});store();
 ['amt','txn',...D.map(d=>'n'+d)].forEach(i=>$(i).value='');draw();$('rider').value=who;calc();$('msg').textContent='Saved '+rs(a)+' for '+who};
+$('sum').onchange=e=>{const n=e.target.dataset.r,d=$('date').value;if(!n||!d)return;
+const H=S.hub[d]=S.hub[d]||{lines:[],note:''},own=l=>l.r===n&&l.t==='Rider COD';
+const other=H.lines.filter(l=>l.r===n&&!own(l)).reduce((s,l)=>s+(l.op=='-'?-l.v:l.v),0);
+H.lines=H.lines.filter(l=>!own(l));
+if(e.target.value!==''){const x=round(Math.max(0,+e.target.value)-other);H.lines.push({t:'Rider COD',r:n,op:x<0?'-':'+',v:Math.abs(x)})}
+sync();store();draw()};
 $('hadd').onclick=()=>{const d=$('date').value,t=$('htext').value.trim(),v=calcSum($('hamt').value);
 if(!d||!Number.isFinite(v)||v<0){$('hmsg').textContent='Enter an amount like 1200 or 1200+350*2.';return}
 (S.hub[d]=S.hub[d]||{lines:[],note:''}).lines.push({t:t||'COD',r:$('hrider').value,op:$('hop').value,v});sync();store();draw();$('htext').value=$('hamt').value='';$('hmsg').textContent='Added '+rs(v)};
